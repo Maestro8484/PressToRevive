@@ -14,7 +14,7 @@ THICKNESS = 3.0            # printed lid; 3 mm acrylic for the laser version
 SCREW_D = 3.05             # clearance hole for an M3 bolt
 SCREW_X, SCREW_Y = 35.5, 20.5      # bolt holes sit at plus and minus these from the center
 HOLES = [                  # (x, y, diameter) from the lid's center
-    (-19.32, 0.0, 24.3),   # 30 mm arcade button
+    (-19.32, 0.0, 24.3),   # arcade button, 24 mm mounting hole
     (29.68, 0.0, 4.8),     # 5 mm RGB LED
 ]
 # ------------------------------------------------------------------------------

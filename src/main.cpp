@@ -227,9 +227,16 @@ static inline void ledWrite(uint8_t pin, uint8_t ch, uint8_t duty) {
 // Takes a colour as three channel levels, so call sites read as colours:
 //   ledRGB(LED_COLOUR_READY);
 static inline void ledRGB(uint8_t r, uint8_t g, uint8_t b) {
+#if LED_SINGLE
+  // One plain LED on the green pin: its brightness is the brightest channel.
+  uint8_t v = r > g ? r : g;
+  if (b > v) v = b;
+  ledWrite(PIN_LED_GREEN, LED_PWM_CHANNEL_GREEN, v);
+#else
   ledWrite(PIN_LED_RED, LED_PWM_CHANNEL_RED, r);
   ledWrite(PIN_LED_GREEN, LED_PWM_CHANNEL_GREEN, g);
   ledWrite(PIN_LED_BLUE, LED_PWM_CHANNEL_BLUE, b);
+#endif
 }
 
 static void ledBegin() {
@@ -241,9 +248,11 @@ static void ledBegin() {
   analogWriteRange(255);
   analogWriteFreq(LED_PWM_FREQ_HZ);
 #endif
+#if !LED_SINGLE
   PWM_BEGIN(PIN_LED_RED, LED_PWM_CHANNEL_RED);
-  PWM_BEGIN(PIN_LED_GREEN, LED_PWM_CHANNEL_GREEN);
   PWM_BEGIN(PIN_LED_BLUE, LED_PWM_CHANNEL_BLUE);
+#endif
+  PWM_BEGIN(PIN_LED_GREEN, LED_PWM_CHANNEL_GREEN);
   ledRGB(LED_COLOUR_OFF);
 #endif
 }
@@ -451,9 +460,15 @@ static void wifiBegin() {
   // Must be called before begin(). Passing all zeros later reverts to DHCP,
   // which is what the fallback in wifiTick() does.
   if (!staticDropped) {
-    WiFi.config(IPAddress(STATIC_IP), IPAddress(STATIC_GATEWAY),
-                IPAddress(STATIC_SUBNET), IPAddress(STATIC_DNS1),
-                IPAddress(STATIC_DNS2));
+    IPAddress ip, gw, sn, d1, d2;
+    // fromString returns false on a mistyped address; say so and use DHCP.
+    if (ip.fromString(STATIC_IP_STR) && gw.fromString(STATIC_GATEWAY_STR) &&
+        sn.fromString(STATIC_SUBNET_STR) && d1.fromString(STATIC_DNS1_STR) &&
+        d2.fromString(STATIC_DNS2_STR)) {
+      WiFi.config(ip, gw, sn, d1, d2);
+    } else {
+      Serial.println("WIFI  a [setup] address in platformio.ini is not a valid address, using DHCP");
+    }
   }
 #endif
 
@@ -484,7 +499,7 @@ static void wifiTick(uint32_t now) {
   if (!staticDropped && wifiDownSince &&
       (now - wifiDownSince) >= STATIC_FALLBACK_MS) {
     staticDropped = true;
-    WiFi.config(IPAddress(0U), IPAddress(0U), IPAddress(0U));
+    WiFi.config(IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0));
     Serial.printf("[%8lu] WIFI  static address failed for %us, falling back to DHCP\n",
                   (unsigned long)now, (unsigned)(STATIC_FALLBACK_MS / 1000));
   }
@@ -987,7 +1002,7 @@ void setup() {
 #endif
 #if USE_STATIC_IP
   Serial.printf("  address      static %s, DHCP fallback after %us\n",
-                IPAddress(STATIC_IP).toString().c_str(),
+                STATIC_IP_STR,
                 (unsigned)(STATIC_FALLBACK_MS / 1000));
 #else
   Serial.println("  address      DHCP");

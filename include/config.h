@@ -1,9 +1,14 @@
 #pragma once
 
 // PressToRevive configuration.
-// Everything tunable lives in this file. src/main.cpp contains no magic
-// numbers and no hardware addresses. To retarget this button at a different
-// machine you change WOL_TARGET_MAC below, then check the network block further down.
+//
+// The values most people change (the PC's network card address, the button's
+// own fixed address, RGB or single LED) are set in platformio.ini under
+// [setup]. The lines below marked "set in platformio.ini" are only the
+// fallbacks used if this is built some other way.
+//
+// Everything else tunable lives in this file. src/main.cpp contains no magic
+// numbers and no hardware addresses.
 
 // ---------------------------------------------------------------------------
 // Wake target
@@ -15,7 +20,9 @@
 // and read the "Physical Address" of the WIRED adapter, not the WiFi one.
 // Wake-on-LAN over WiFi does not work here, the packet must go to the NIC
 // that stays powered while the machine sleeps.
+#ifndef WOL_TARGET_MAC  // set in platformio.ini [setup] target_mac
 #define WOL_TARGET_MAC "58:47:CA:74:CA:59"
+#endif
 
 // Subnet broadcast. 255.255.255.255 is the limited broadcast address and is
 // correct for a flat 192.168.1.0/24 with no VLANs. Written as four octets
@@ -53,8 +60,10 @@
 // code says 14, and they are the same pin.
 #if defined(ESP8266)
 #define PIN_BUTTON 4  // NodeMCU silkscreen D2
+#elif defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32S3)
+#define PIN_BUTTON 4  // ESP32-C3 and ESP32-S3 boards
 #else
-#define PIN_BUTTON 21
+#define PIN_BUTTON 21  // classic ESP32 DevKit
 #endif
 
 // Mechanical contacts chatter for a few milliseconds on close. Ignore any
@@ -85,10 +94,24 @@
 #define PIN_LED_RED 14    // NodeMCU silkscreen D5
 #define PIN_LED_GREEN 12  // NodeMCU silkscreen D6
 #define PIN_LED_BLUE 13   // NodeMCU silkscreen D7
+#elif defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32S3)
+#define PIN_LED_RED 5     // ESP32-C3 and ESP32-S3 boards
+#define PIN_LED_GREEN 6
+#define PIN_LED_BLUE 7
 #else
-#define PIN_LED_RED 23
+#define PIN_LED_RED 23    // classic ESP32 DevKit
 #define PIN_LED_GREEN 22
 #define PIN_LED_BLUE 19
+#endif
+
+// One plain LED in place of the RGB module. Set to 1, wire the LED (with its
+// own resistor, 220 to 330 ohm) between the GREEN pin above and GND, and leave
+// the red and blue pins empty. The light then tells its story by rhythm alone:
+// steady = HTPC on, slow dim pulse = HTPC off, even flashing = waking,
+// short blips = the button is off the network, quicker brighter pulse = it
+// has put up its setup network.
+#ifndef LED_SINGLE  // set in platformio.ini [setup] led_single
+#define LED_SINGLE 0
 #endif
 
 // 1 = GPIO HIGH turns that colour ON. Correct for a common cathode module,
@@ -221,13 +244,24 @@
 // and it stops anything else being handed this address.
 // ---------------------------------------------------------------------------
 
+#ifndef USE_STATIC_IP  // set in platformio.ini [setup] use_static_ip
 #define USE_STATIC_IP 1
+#endif
 
-#define STATIC_IP 192, 168, 1, 146
-#define STATIC_GATEWAY 192, 168, 1, 1
-#define STATIC_SUBNET 255, 255, 255, 0
-#define STATIC_DNS1 192, 168, 1, 1
-#define STATIC_DNS2 1, 1, 1, 1
+// All four are set in platformio.ini [setup], written the usual dotted way.
+#ifndef STATIC_IP_STR
+#define STATIC_IP_STR "192.168.1.146"
+#endif
+#ifndef STATIC_GATEWAY_STR
+#define STATIC_GATEWAY_STR "192.168.1.1"
+#endif
+#ifndef STATIC_SUBNET_STR
+#define STATIC_SUBNET_STR "255.255.255.0"
+#endif
+#ifndef STATIC_DNS1_STR
+#define STATIC_DNS1_STR "192.168.1.1"
+#endif
+#define STATIC_DNS2_STR "1.1.1.1"
 
 // Safety net. A static address is wrong the moment the subnet changes, and a
 // device that cannot get on the network is exactly what we are trying to

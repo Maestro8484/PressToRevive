@@ -6,7 +6,7 @@ A single physical button that wakes a TV box over the network.
 
 Two kids need to turn the TV box on. The TV box can't be woken by any keyboard, mouse or remote, at a firmware level, permanently. This is the button that fixes that.
 
-**Status: VERIFIED.** Built, flashed, and watched waking the actual HTPC. It runs on an ESP8266 NodeMCU at a fixed address, reports whether the HTPC is awake, and can be updated over the air or from a browser with no cable.
+**Status: VERIFIED** on the firmware as it stood before the December 2026 settings rework (the move of the setup values into `platformio.ini`, the single LED option and the extra ESP32 builds), which compiles but has not been flashed. Built, flashed, and watched waking the actual HTPC. It runs on an ESP8266 NodeMCU at a fixed address, reports whether the HTPC is awake, and can be updated over the air or from a browser with no cable.
 
 What that word is standing on, so you can judge it yourself:
 
@@ -20,6 +20,19 @@ What that word is standing on, so you can judge it yourself:
 | Runs continuously | Longest observed 4h 09m, no crash, free memory flat |
 
 **Not verified, so not claimed:** the recovery access point has never actually been raised. Neither the 3 second mash lockout nor the 45 second wake timeout has ever fired. All three are written and compile, none has been watched.
+
+## The short version
+
+You need an old ESP8266 NodeMCU or a classic ESP32 DevKit, a push button, an RGB LED module or one plain LED, and an old USB cable for power. Then:
+
+1. Check that your PC wakes from a Wake-on-LAN app on your phone, and note its wired network card address (`getmac /v`).
+2. Open this folder in VS Code with the PlatformIO extension.
+3. Fill in the `[setup]` block at the top of `platformio.ini`: the PC's network card address, and a fixed address for the button.
+4. Copy `include/secrets.h.example` to `include/secrets.h` and put in your wifi name and password.
+5. Wire the button and the light, plug the board in and press Upload.
+6. On the PC, double click `htpc/install.bat` so the light can tell whether the PC is on.
+
+The rest of this page is the long version of those six steps, and the reasons behind them.
 
 ---
 
@@ -134,7 +147,7 @@ Against all that, the honest case for the ESP8266 here: it costs nothing, it's b
 
 On WiFi reliability specifically I've got nothing solid to offer either way. I originally wrote in this README that the ESP8266's reconnect behaviour was weaker than the ESP32's, and I've taken that out, because I can't back it up. Forum reports point in both directions and some of them favour the ESP8266. What I can say is what this device did: it rode out a real router firmware update, lost the access point, reconnected on its own and carried on. That's one device and one incident, not a study.
 
-The code also still builds for an ESP32 DevKit v1 with `pio run -e esp32doit-devkit-v1`, left over from where the project started. That build gives you the button, the light, serial logging and over-the-air updates, and none of the web pages or the recovery portal. It hasn't been flashed or run in a while, so treat it as kept-current rather than tested, and don't follow the wiring below for it. The ESP32 pin numbers are in `include/config.h`.
+The code also builds for a classic ESP32 DevKit v1 (pick `esp32doit-devkit-v1` in PlatformIO), an ESP32-C3 and an ESP32-S3. Those builds give you the button, the light and serial logging, and none of the web pages or the recovery portal. They compile cleanly, but the current firmware has not been run on one, so treat them as kept-current and not as tested. Their pins are different from the wiring below: button on GPIO21 and light on GPIO23, 22 and 19 for the classic ESP32, button on GPIO4 and light on GPIO5, 6 and 7 for the C3 and S3.
 
 ---
 
@@ -143,7 +156,7 @@ The code also still builds for an ESP32 DevKit v1 with `pio run -e esp32doit-dev
 | Item | Notes |
 |---|---|
 | ESP8266 NodeMCU, 4MB flash | See above for what to search for. PlatformIO board id `nodemcuv2`. |
-| 30mm arcade button, momentary | Normally open. The illuminated kind is fine, see below. |
+| Arcade button, momentary (24mm mounting hole) | Normally open. The illuminated kind is fine, see below. |
 | KY-016 style RGB LED module | 5mm RGB LED on a small board, four pins R / G / B / GND, series resistors already fitted. |
 | 5V USB wall adapter, 1A or better | Always on. The device never sleeps. |
 | Micro USB cable | Power, and the initial flash. Must be a **data** cable, not a charge-only one. |
@@ -202,9 +215,13 @@ RGB module  B    to  D7  (GPIO13)
 RGB module  -    to  G   (GND)
 ```
 
+Four wires, nothing in between. The resistors are already on the module, which is the whole reason to use one of these instead of loose LEDs.
+
 ![Wiring: button to D2 and ground, RGB module to D5, D6, D7 and ground](docs/publish/presstorevive-wiring.png)
 
-Four wires, nothing in between. The resistors are already on the module, which is the whole reason to use one of these instead of loose LEDs.
+### One plain LED in place of the module
+
+Wire the LED through its own 220 to 330 ohm resistor between D6 (GPIO12) and G, leave D5 and D7 empty, and set `led_single = 1` in `platformio.ini`. With one colour the light tells its story by rhythm: steady means the HTPC is on, a slow dim pulse means it's off, even flashing means waking, short blips mean the button is off the network, and a quicker, brighter pulse means it has put up its setup network. This builds, but the device here has the RGB module, so the single LED has not been watched on a board.
 
 ### Two things to check on the module before wiring
 
@@ -244,9 +261,33 @@ So if an LED dies, or you want to test the logic on a bare board with a single j
 
 ## Configure it for your setup
 
-Everything you need to change lives in four files. Nothing is buried in `src/main.cpp`.
+Everything you need to change lives in four places, and the first one covers most people. Nothing is buried in `src/main.cpp`.
 
-### 1. `include/secrets.h` (you create this)
+### 1. The `[setup]` block at the top of `platformio.ini`
+
+```ini
+[setup]
+target_mac = 58:47:CA:74:CA:59
+
+use_static_ip = 1
+static_ip = 192.168.1.146
+gateway   = 192.168.1.1
+subnet    = 255.255.255.0
+dns       = 192.168.1.1
+
+led_single = 0
+
+build_pc_ip = 192.168.1.103
+```
+
+- `target_mac` is the one you must change. It's the wired adapter's address from `getmac /v` earlier, with colons or dashes.
+- `static_ip`, `gateway`, `subnet` and `dns` give the button a fixed address. The values shipped are for a 192.168.1.x network. If yours is 192.168.0.x or 10.x, put your own free address in, or set `use_static_ip = 0` and let the router handle it. If you leave a wrong address in, expect the device to be unreachable at the address you look for it. The firmware has a fallback to DHCP after 90 seconds without a connection, but that has never been watched working, so don't lean on it. With `use_static_ip = 0`, over-the-air uploads still go to `static_ip`, so put the address the router gave the button there.
+- `led_single` is `0` for the RGB module and `1` for one plain LED on the green pin (see Wiring).
+- `build_pc_ip` is for over-the-air uploads. Put your build computer's own address here, or delete the two `upload_flags` lines at the bottom of the file. (This build machine has a VirtualBox adapter beside the real one, and without the address the uploader fails with "Listen Failed".)
+
+A fixed address is worth setting properly. DHCP moved this device twice in one afternoon as routers were updated, and something that lives in a sealed enclosure and is only reachable over the network shouldn't wander. Put a matching reservation on your router too, so nothing else is ever handed that address.
+
+### 2. `include/secrets.h` (you create this)
 
 ```
 copy include\secrets.h.example include\secrets.h
@@ -259,44 +300,11 @@ Then fill in:
 
 `secrets.h` is gitignored and never gets committed. The `.example` file is the committed template.
 
-### 2. `include/config.h`
+### 3. `include/config.h`, only if you want to
 
-The one you must change:
-
-```c
-#define WOL_TARGET_MAC "58:47:CA:74:CA:59"
-```
-
-That's the wired adapter's MAC from `getmac /v` earlier. Colon separated hex, case insensitive.
-
-The ones you probably need to change, because they're set for a 192.168.1.x network:
-
-```c
-#define USE_STATIC_IP 1
-#define STATIC_IP      192, 168, 1, 146
-#define STATIC_GATEWAY 192, 168, 1, 1
-#define STATIC_SUBNET  255, 255, 255, 0
-#define STATIC_DNS1    192, 168, 1, 1
-```
-
-If your network is 192.168.0.x or 10.x, either put your own free address in here or set `USE_STATIC_IP` to `0` and let DHCP handle it. If you leave the wrong address in, expect the device to be unreachable at the address you look for it. The firmware has a fallback to DHCP after 90 seconds without a connection, but that has never been watched working, so don't lean on it.
-
-The static address is worth setting properly, though. DHCP moved this device twice in one afternoon as routers were updated, and something that lives in a sealed enclosure and is only reachable over the network shouldn't wander. Put a matching reservation on your router too, so nothing else is ever handed that address.
-
-Also worth a look while you're in there: the debounce time, the mash-lockout window, how many packets go out and how far apart, the pin numbers, the PWM brightness levels, the reconnect backoff, the OTA hostname, and the heartbeat port and timeout.
+Pins, timings and colours live here: the debounce time, the mash-lockout window, how many packets go out and how far apart, the pin numbers for each board, the brightness levels, the reconnect backoff, the OTA hostname, and the heartbeat port and timeout. Nothing in it has to change for a first build.
 
 One fallback to know about. `WOL_BROADCAST_OCTETS` is set to `255, 255, 255, 255`, the limited broadcast. If your access point won't forward that from a wireless client to the wired target, change it to the directed subnet broadcast for your network, for example `192, 168, 1, 255`.
-
-### 3. `platformio.ini`, only if you want over-the-air updates
-
-Two lines in the `[env:ota]` block are specific to this setup:
-
-```
-upload_port = 192.168.1.146       ; must match STATIC_IP in config.h
---host_ip=192.168.1.103           ; the build machine's own LAN address
-```
-
-That second one exists because this build machine has a VirtualBox adapter alongside the real network card, and the uploader binding to "any" fails with "Listen Failed". If your build machine has one network adapter you can probably delete the whole `upload_flags` block. If it has several, put your own LAN address there, not this one.
 
 ### 4. `htpc/ptr_heartbeat.ps1`, if you're not on 192.168.1.x
 
@@ -321,11 +329,11 @@ Also check the cable. Plenty of micro USB cables are charge-only and carry no da
 
 ### 2. Configure it
 
-See "Configure it for your setup" above. At minimum: create `include/secrets.h`, set `WOL_TARGET_MAC`, and either fix the static IP block or turn it off.
+See "Configure it for your setup" above. At minimum: set `target_mac` in `platformio.ini`, either fix the address lines under it or set `use_static_ip = 0`, and create `include/secrets.h`.
 
 ### 3. Build
 
-This needs PlatformIO, which is free. Install it as the PlatformIO IDE extension for VS Code or as PlatformIO Core from platformio.org, then open a terminal in this folder.
+This needs PlatformIO, which is free. The usual way is VS Code with the PlatformIO IDE extension: open this folder, and Build, Upload and Monitor are buttons in the bar along the bottom. The commands below do the same from a PlatformIO terminal.
 
 ```
 pio run
@@ -355,7 +363,7 @@ Once it's been flashed over USB at least once:
 pio run -e ota --target upload
 ```
 
-No cable, no getting under the coffee table. Check the two addresses in the `[env:ota]` block first, see the configure section above.
+No cable, no getting under the coffee table. Check `static_ip` and `build_pc_ip` in `[setup]` first, see the configure section above.
 
 **OTA has no password.** That's a deliberate choice, not an oversight. It lives on a trusted home LAN and the worst case is somebody in the house reflashing a button. If it ever moves to a network you don't control, set a password in `include/config.h` and add `ArduinoOTA.setPassword()` in `setup()`.
 
@@ -438,7 +446,7 @@ A 10 to 100uF capacitor across the board's 3V3 and GND pins is the standard fix 
 
 The button side is working if you see three `SEND` lines with `ok`. So the problem is on the HTPC side or in the network. Check, in order:
 
-- The MAC in `config.h` matches the **wired** adapter, not the WiFi one.
+- `target_mac` in `platformio.ini` matches the **wired** adapter, not the WiFi one.
 - Wake-on-LAN enabled in BIOS.
 - In Device Manager, on the wired adapter's Power Management tab: "Allow this device to wake the computer" ticked, and under Advanced, "Wake on Magic Packet" enabled.
 - Windows Fast Startup turned off.
@@ -458,7 +466,7 @@ The device's own serial log tells you which end is at fault. A line reading `HTP
 
 ### Over-the-air upload fails with "Listen Failed"
 
-Your build machine has more than one network adapter and the uploader picked the wrong one. Put your machine's real LAN address in the `--host_ip=` line in `platformio.ini`. See the configure section.
+Your build machine has more than one network adapter and the uploader picked the wrong one. Put your machine's real LAN address in `build_pc_ip` under `[setup]` in `platformio.ini`. See the configure section.
 
 ### No COM port appears
 
@@ -468,7 +476,7 @@ See step 1 of the flash procedure. It's a driver, or a charge-only cable.
 
 ## Reaching the device day to day
 
-It lives at a fixed address set in the firmware rather than handed out by DHCP, `192.168.1.146` as shipped. Change it in `include/config.h` for your own network.
+It lives at a fixed address set in the firmware rather than handed out by DHCP, `192.168.1.146` as shipped. Change `static_ip` in `platformio.ini` for your own network.
 
 | I want to | Do this |
 |---|---|
@@ -555,8 +563,8 @@ One honest note: the box in the photo is an older project box I already had, and
 ## Repository layout
 
 ```
-platformio.ini            Build config. Versions pinned on purpose.
-include/config.h          Every tunable. Target MAC and network settings live here.
+platformio.ini            Build config. Your setup (target MAC, addresses, LED choice) is at the top. Versions pinned on purpose.
+include/config.h          Pins, timings and colours.
 include/secrets.h.example Template. Committed.
 include/secrets.h         Your real credentials. Gitignored, you create it.
 src/main.cpp              The firmware.
@@ -591,6 +599,6 @@ The one dependency, a7md0/WakeOnLan, is MIT and is credited above.
 
 ## One thing that's public here
 
-`include/config.h` contains the HTPC's wired MAC address. That's only useful to somebody already inside the network, so the risk is small, but it's a real detail about real hardware and anyone can see it. Replace it with a placeholder if you'd rather it weren't there.
+`platformio.ini` and `include/config.h` both hold the HTPC's wired MAC address. That's only useful to somebody already inside the network, so the risk is small, but it's a real detail about real hardware and anyone can see it. Replace it with a placeholder if you'd rather it weren't there.
 
-The same file and `platformio.ini` also carry home network addresses (192.168.1.x), and the photo shows one on its label. No credentials are tracked. `include/secrets.h` is gitignored, and a scan of every tracked file found no WiFi credentials, no recovery password and no SSID.
+The same two files also carry home network addresses (192.168.1.x), and the photo shows one on its label. No credentials are tracked. `include/secrets.h` is gitignored, and a scan of every tracked file found no WiFi credentials, no recovery password and no SSID.
