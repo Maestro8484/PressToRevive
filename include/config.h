@@ -162,7 +162,7 @@
 // and therefore knows nothing. Fast red flash.
 //
 // Note: red is doing two jobs here, separated only by rhythm. Slow gentle
-// pulse means "TV box off, press me", fast hard flash means "broken". That
+// pulse means "HTPC off, press me", fast hard flash means "broken". That
 // was a deliberate choice. If the two ever get confused in practice, change
 // this line to  0, 0, 200  for blue and they become impossible to mix up.
 #define LED_COLOUR_FAULT 200, 0, 0
@@ -191,7 +191,7 @@
 //
 // The HTPC broadcasts a small UDP packet every few seconds while it is awake
 // and someone is logged in. This device listens for it. Heard recently means
-// the TV box is up, silence means it is off.
+// the HTPC is up, silence means it is off.
 //
 // Why a heartbeat rather than the button pinging the HTPC: this machine only
 // has Modern Standby, which Windows itself labels "Network Connected". A
