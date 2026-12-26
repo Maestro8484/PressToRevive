@@ -1,0 +1,23 @@
+# PlatformIO build output and downloaded dependencies
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# Real WiFi credentials. The committed template is include/secrets.h.example
+include/secrets.h
+
+# Editor and IDE
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.code-workspace
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Build artifacts copied out by hand
+*.bin
+*.elf
+*.map
