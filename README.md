@@ -1,10 +1,10 @@
 # PressToRevive
 
-A single physical button that wakes a TV box over the network.
+A single physical button that wakes an HTPC (a home theater PC) over the network.
 
-![PressToRevive with its light solid green, which means the TV box is on](docs/photo.jpg)
+![PressToRevive with its light solid green, which means the HTPC is on](docs/photo.jpg)
 
-Two kids need to turn the TV box on. The TV box can't be woken by any keyboard, mouse or remote, at a firmware level, permanently. This is the button that fixes that.
+Two kids need to turn the HTPC on. The HTPC can't be woken by any keyboard, mouse or remote, at a firmware level, permanently. This is the button that fixes that.
 
 **Status: VERIFIED** on the firmware as it stood before the December 2026 settings rework (the move of the setup values into `platformio.ini`, the single LED option and the extra ESP32 builds), which compiles but has not been flashed. Built, flashed, and watched waking the actual HTPC. It runs on an ESP8266 NodeMCU at a fixed address, reports whether the HTPC is awake, and can be updated over the air or from a browser with no cable.
 
@@ -593,7 +593,7 @@ README.md
 
 ## License
 
-MIT, see `LICENSE`. That covers the firmware, the scripts for the TV box, the box and lid in `cad/`, and this write-up. Use it, change it, print it; keep the notice.
+MIT, see `LICENSE`. That covers the firmware, the scripts for the HTPC, the box and lid in `cad/`, and this write-up. Use it, change it, print it; keep the notice.
 
 The one dependency, a7md0/WakeOnLan, is MIT and is credited above.
 
