@@ -1,6 +1,6 @@
 # PressToRevive
 
-A single physical button that wakes an HTPC (a home theater PC) over the network.
+An arcade button to wake a mini PC (an HTPC, a home theater PC) over the network.
 
 ![PressToRevive with its light solid green, which means the HTPC is on](docs/photo.jpg)
 
